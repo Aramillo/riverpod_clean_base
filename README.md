@@ -1,5 +1,7 @@
 # Riverpod Clean Base
 
+> **In English:** a Flutter starter template built with Clean Architecture and Riverpod. It ships with a small movie catalog (TMDB API) that shows each pattern in use: async providers, infinite pagination, debounced search, local persistence, typed errors with `Either`, and guarded navigation with GoRouter. The rest of this document is in Spanish.
+
 Base arquitectónica para proyectos Flutter que implementa **Clean Architecture** con **Riverpod** como sistema de gestión de estado e inyección de dependencias. Incluye una app de demostración (catálogo de películas con TMDB API) que ejemplifica cada patrón.
 
 ## Objetivo
@@ -21,7 +23,7 @@ lib/
 │   ├── config/            # Variables de entorno (.env)
 │   ├── constants/         # Constantes de API y rutas
 │   ├── errors/            # Failure sealed class (server, network, cache, validation)
-│   ├── network/           # Dio client + interceptores (auth, logging)
+│   ├── network/           # Dio client + interceptores (auth, logging) + mapeo de errores
 │   ├── providers/         # Providers raíz (SharedPreferences)
 │   ├── router/            # GoRouter + guards + route names
 │   └── theme/             # Temas light/dark, color schemes, tipografía
@@ -33,7 +35,6 @@ lib/
 │       └── presentation/  # Pages, providers, widgets
 │
 ├── shared/                # Código compartido entre features
-│   ├── data/models/       # PaginatedResponse genérico
 │   ├── domain/            # UseCase base class, NoParams
 │   └── presentation/      # Widgets reutilizables (AppImage, ErrorView, etc.)
 │
@@ -70,24 +71,56 @@ Future<List<Movie>> trendingMovies(TrendingMoviesRef ref) async {
 }
 ```
 
-### 2. StateNotifier con paginación
+### 2. AsyncNotifier con paginación
 
 ```dart
 @riverpod
 class PopularMoviesNotifier extends _$PopularMoviesNotifier {
   int _page = 1;
+  bool _hasMore = true;
 
   @override
-  Future<List<Movie>> build() async => _fetchPage(1);
+  Future<List<Movie>> build() async {
+    final movies = await _fetchPage(1);
+    _page = 1;
+    return movies;
+  }
+
+  Future<List<Movie>> _fetchPage(int page) async {
+    final useCase = ref.read(getPopularMoviesUseCaseProvider);
+    final result = await useCase(page);
+    return result.fold(
+      (failure) => throw failure,
+      (movies) {
+        _hasMore = movies.isNotEmpty;
+        return movies;
+      },
+    );
+  }
 
   Future<void> fetchNextPage() async {
-    _page++;
-    final newMovies = await _fetchPage(_page);
-    final current = state.valueOrNull ?? [];
-    state = AsyncData([...current, ...newMovies]);
+    if (!_hasMore || state.isLoading || !state.hasValue) return;
+
+    // Un refresh (o salir de la pantalla) deja obsoleta esta petición.
+    var cancelled = false;
+    ref.onDispose(() => cancelled = true);
+
+    final current = state.requireValue;
+    state = const AsyncLoading();
+    try {
+      final newMovies = await _fetchPage(_page + 1);
+      if (cancelled) return;
+      _page++;
+      state = AsyncData([...current, ...newMovies]);
+    } on Failure catch (e, st) {
+      if (cancelled) return;
+      state = AsyncError(e, st);
+    }
   }
 }
 ```
+
+Riverpod conserva el valor anterior durante la carga y el error, así que la UI mantiene la lista visible con `skipLoadingOnReload` y `skipError`.
 
 ### 3. Búsqueda con debounce
 
@@ -96,8 +129,17 @@ class PopularMoviesNotifier extends _$PopularMoviesNotifier {
 Future<List<Movie>> searchResults(SearchResultsRef ref) async {
   final query = ref.watch(searchQueryProvider);
   if (query.trim().isEmpty) return [];
+
+  final useCase = ref.watch(searchMoviesUseCaseProvider);
+
+  // Un query nuevo descarta esta ejecución antes de llamar a la API.
+  var cancelled = false;
+  ref.onDispose(() => cancelled = true);
   await Future<void>.delayed(const Duration(milliseconds: 500));
-  // cancela si el query cambió durante el delay
+  if (cancelled) return [];
+
+  final result = await useCase(query);
+  return result.fold((failure) => throw failure, (movies) => movies);
 }
 ```
 
@@ -106,8 +148,12 @@ Future<List<Movie>> searchResults(SearchResultsRef ref) async {
 ```dart
 @riverpod
 Future<List<Movie>> similarMovies(SimilarMoviesRef ref, int movieId) async {
-  // Uso: ref.watch(similarMoviesProvider(movieId))
+  final useCase = ref.watch(getSimilarMoviesUseCaseProvider);
+  final result = await useCase(movieId);
+  return result.fold((failure) => throw failure, (movies) => movies);
 }
+
+// Uso: ref.watch(similarMoviesProvider(movieId))
 ```
 
 ### 5. Estado local con persistencia
@@ -115,14 +161,18 @@ Future<List<Movie>> similarMovies(SimilarMoviesRef ref, int movieId) async {
 ```dart
 @riverpod
 class ThemeModeNotifier extends _$ThemeModeNotifier {
+  static const _key = 'theme_mode';
+
   @override
   ThemeMode build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    return ThemeMode.values[prefs.getInt('theme_mode') ?? 0];
+    final index = prefs.getInt(_key) ?? 0;
+    return ThemeMode.values[index];
   }
 
   void setThemeMode(ThemeMode mode) {
-    ref.read(sharedPreferencesProvider).setInt('theme_mode', mode.index);
+    final prefs = ref.read(sharedPreferencesProvider);
+    prefs.setInt(_key, mode.index);
     state = mode;
   }
 }
@@ -143,7 +193,7 @@ sealed class Failure with _$Failure {
 }
 ```
 
-Los repositorios capturan excepciones y retornan `Left(Failure)`. Los providers hacen `fold` y lanzan el `Failure` como excepción para que la UI lo maneje con `.when(loading, error, data)`.
+Los repositorios capturan excepciones y retornan `Left(Failure)`; `mapDioException` traduce los errores HTTP en un solo lugar. Los providers hacen `fold` y lanzan el `Failure` como excepción para que la UI lo maneje con `.when(loading, error, data)`.
 
 ## Features de demostración
 
@@ -152,7 +202,7 @@ Los repositorios capturan excepciones y retornan `Left(Failure)`. Los providers 
 | **Home** | Carrusel + grid con paginación infinita, shimmer loading |
 | **Search** | Debounce de 500ms, estados vacío/loading/resultados |
 | **Favorites** | Persistencia local con SharedPreferences, estado compartido |
-| **Movie Detail** | Providers parametrizados, datos paralelos (detalle + cast + similares) |
+| **Movie Detail** | Providers parametrizados; cast y similares se cargan de forma independiente tras el detalle |
 | **Settings** | Selector de tema (light/dark/system), 6 color schemes persistentes |
 | **Auth** | Sesión guest con expiración, guard de rutas |
 
@@ -172,30 +222,49 @@ Los repositorios capturan excepciones y retornan `Left(Failure)`. Los providers 
 
 ## Setup
 
+Verificado con **Flutter 3.41.8**.
+
+Requiere un token gratuito de TMDB: crea una cuenta y copia el **API Read Access Token** desde [Settings → API](https://www.themoviedb.org/settings/api).
+
 ```bash
 # 1. Clonar el repositorio
-git clone <repo-url>
+git clone https://github.com/Aramillo/riverpod_clean_base.git
 cd riverpod_clean_base
 
-# 2. Crear archivo .env en la raíz
-TMDB_API_KEY=tu_api_key
-TMDB_ACCESS_TOKEN=tu_access_token
+# 2. Crear el .env y poner tu token en TMDB_ACCESS_TOKEN
+cp .env.example .env
 
 # 3. Instalar dependencias
 flutter pub get
 
-# 4. Generar código (freezed, json_serializable, riverpod)
-dart run build_runner build --delete-conflicting-outputs
-
-# 5. Ejecutar
+# 4. Ejecutar
 flutter run
 ```
+
+El archivo `.env` es obligatorio: está declarado como asset, y sin él no compilan ni la app ni los tests. Git lo ignora, pero **se empaqueta dentro de la app**, así que cualquiera puede extraerlo del binario. No guardes ahí secretos de producción; esos van en un backend.
+
+El código generado (freezed, json_serializable, riverpod) está versionado. Tras cambiar modelos o providers, regenéralo:
+
+```bash
+dart run build_runner build --delete-conflicting-outputs
+```
+
+Con Flutter 3.50 la app y los tests funcionan, pero el generador falla: Riverpod 2 depende de una versión de `analyzer` que no entiende el SDK nuevo. Para regenerar, usa Flutter 3.41.
+
+## Tests
+
+```bash
+flutter analyze --no-fatal-infos
+flutter test
+```
+
+Cubren la paginación, el debounce de la búsqueda, el mapeo de errores HTTP y los colores de texto del tema. GitHub Actions ejecuta ambos comandos en cada push a `master` y en cada pull request.
 
 ## Cómo usar como base para un nuevo proyecto
 
 1. **Clonar y renombrar** el proyecto.
 2. **Conservar `core/` y `shared/`** — contienen la infraestructura reutilizable.
-3. **Eliminar `features/`** — son la demo. Crear tus propios features siguiendo la misma estructura `data/domain/presentation`.
+3. **Reemplazar los features de demo** por los tuyos, con la misma estructura `data/domain/presentation`. `core/router/app_router.dart` importa las páginas y `authNotifierProvider`, y `app.dart` usa los providers de tema de `features/settings`: actualiza esos archivos al quitar cada feature.
 4. **Ajustar `core/constants/`** con las URLs y endpoints de tu API.
 5. **Modificar `core/theme/`** con tu paleta de colores y tipografía.
 6. **Actualizar `core/router/`** con las rutas de tu app.
@@ -217,3 +286,7 @@ features/mi_feature/
     ├── providers/         # Providers de Riverpod (@riverpod)
     └── widgets/           # Widgets específicos del feature
 ```
+
+## Licencia
+
+[MIT](LICENSE)
