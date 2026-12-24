@@ -1,6 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
 import 'package:riverpod_clean_base/core/errors/failures.dart';
+import 'package:riverpod_clean_base/core/network/dio_error_mapper.dart';
 import 'package:riverpod_clean_base/features/home/data/models/movie_model.dart';
 import 'package:riverpod_clean_base/features/home/domain/entities/movie.dart';
 import 'package:riverpod_clean_base/features/movie_detail/data/datasources/movie_detail_remote_datasource.dart';
@@ -22,7 +23,7 @@ class MovieDetailRepositoryImpl implements MovieDetailRepository {
       final model = MovieDetailModel.fromJson(data);
       return Right(model.toEntity());
     } on DioException catch (e) {
-      return Left(_handleDioError(e));
+      return Left(mapDioException(e));
     } catch (e) {
       return Left(Failure.unknown(message: e.toString()));
     }
@@ -37,7 +38,7 @@ class MovieDetailRepositoryImpl implements MovieDetailRepository {
           .toList();
       return Right(cast);
     } on DioException catch (e) {
-      return Left(_handleDioError(e));
+      return Left(mapDioException(e));
     } catch (e) {
       return Left(Failure.unknown(message: e.toString()));
     }
@@ -52,20 +53,9 @@ class MovieDetailRepositoryImpl implements MovieDetailRepository {
           .toList();
       return Right(movies);
     } on DioException catch (e) {
-      return Left(_handleDioError(e));
+      return Left(mapDioException(e));
     } catch (e) {
       return Left(Failure.unknown(message: e.toString()));
     }
-  }
-
-  Failure _handleDioError(DioException e) {
-    if (e.type == DioExceptionType.connectionError ||
-        e.type == DioExceptionType.connectionTimeout) {
-      return const Failure.network();
-    }
-    return Failure.server(
-      message: e.response?.data?['status_message'] ?? 'Server error',
-      statusCode: e.response?.statusCode,
-    );
   }
 }

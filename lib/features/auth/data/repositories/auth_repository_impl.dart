@@ -1,6 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
 import 'package:riverpod_clean_base/core/errors/failures.dart';
+import 'package:riverpod_clean_base/core/network/dio_error_mapper.dart';
 import 'package:riverpod_clean_base/features/auth/data/datasources/auth_remote_datasource.dart';
 import 'package:riverpod_clean_base/features/auth/domain/repositories/auth_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -26,14 +27,7 @@ class AuthRepositoryImpl implements AuthRepository {
 
       return Right(sessionId);
     } on DioException catch (e) {
-      if (e.type == DioExceptionType.connectionError ||
-          e.type == DioExceptionType.connectionTimeout) {
-        return const Left(Failure.network());
-      }
-      return Left(Failure.server(
-        message: e.response?.data?['status_message'] ?? 'Server error',
-        statusCode: e.response?.statusCode,
-      ));
+      return Left(mapDioException(e));
     } catch (e) {
       return Left(Failure.unknown(message: e.toString()));
     }
