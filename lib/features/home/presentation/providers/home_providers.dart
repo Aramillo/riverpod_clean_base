@@ -52,9 +52,9 @@ class PopularMoviesNotifier extends _$PopularMoviesNotifier {
 
   @override
   Future<List<Movie>> build() async {
+    final movies = await _fetchPage(1);
     _page = 1;
-    _hasMore = true;
-    return _fetchPage(1);
+    return movies;
   }
 
   Future<List<Movie>> _fetchPage(int page) async {
@@ -63,25 +63,31 @@ class PopularMoviesNotifier extends _$PopularMoviesNotifier {
     return result.fold(
       (failure) => throw failure,
       (movies) {
-        if (movies.isEmpty) _hasMore = false;
+        _hasMore = movies.isNotEmpty;
         return movies;
       },
     );
   }
 
   Future<void> fetchNextPage() async {
-    if (!_hasMore || state.isLoading) return;
-    _page++;
+    if (!_hasMore || state.isLoading || !state.hasValue) return;
+
+    // A refresh (or leaving the screen) makes this request obsolete.
+    var cancelled = false;
+    ref.onDispose(() => cancelled = true);
+
+    // Riverpod keeps the previous value while loading and on error, so the UI
+    // can keep showing the movies that are already loaded.
+    final current = state.requireValue;
     state = const AsyncLoading();
     try {
-      final newMovies = await _fetchPage(_page);
-      final current = state.valueOrNull ?? [];
+      final newMovies = await _fetchPage(_page + 1);
+      if (cancelled) return;
+      _page++;
       state = AsyncData([...current, ...newMovies]);
     } on Failure catch (e, st) {
-      _page--;
+      if (cancelled) return;
       state = AsyncError(e, st);
     }
   }
-
-  bool get hasMore => _hasMore;
 }

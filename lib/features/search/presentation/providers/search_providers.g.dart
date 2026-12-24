@@ -62,7 +62,7 @@ final searchMoviesUseCaseProvider =
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef SearchMoviesUseCaseRef = AutoDisposeProviderRef<SearchMoviesUseCase>;
-String _$searchResultsHash() => r'81d429bbb9240cf187f55fec2eefc5dd70b78d34';
+String _$searchResultsHash() => r'dc76764898c51ad0f5bd3ac0798927924e62de9c';
 
 /// See also [searchResults].
 @ProviderFor(searchResults)

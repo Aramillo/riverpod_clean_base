@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod_clean_base/core/errors/failures.dart';
 import 'package:riverpod_clean_base/features/favorites/presentation/widgets/favorite_button.dart';
 import 'package:riverpod_clean_base/features/movie_detail/presentation/providers/movie_detail_providers.dart';
 import 'package:riverpod_clean_base/features/movie_detail/presentation/widgets/cast_list.dart';
@@ -23,7 +24,9 @@ class MovieDetailPage extends ConsumerWidget {
       body: detailAsync.when(
         loading: () => const LoadingView(),
         error: (error, _) => ErrorView(
-          message: error.toString(),
+          message: error is Failure
+              ? error.displayMessage
+              : 'Something went wrong',
           onRetry: () => ref.invalidate(movieDetailProvider(movieId)),
         ),
         data: (detail) => CustomScrollView(

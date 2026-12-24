@@ -8,6 +8,19 @@ import 'package:riverpod_clean_base/shared/presentation/widgets/section_header.d
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
+  static const _loadMoreThreshold = 200.0;
+
+  bool _onScroll(ScrollNotification notification, WidgetRef ref) {
+    // depth 0 is the page itself; the carousel scrolls at a deeper level.
+    if (notification.depth != 0) return false;
+    if (notification.metrics.extentAfter > _loadMoreThreshold) return false;
+
+    // After an error the user retries with the button, not by scrolling.
+    if (ref.read(popularMoviesNotifierProvider).hasError) return false;
+    ref.read(popularMoviesNotifierProvider.notifier).fetchNextPage();
+    return false;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
@@ -17,17 +30,19 @@ class HomePage extends ConsumerWidget {
           ref.invalidate(trendingMoviesProvider);
           ref.invalidate(popularMoviesNotifierProvider);
         },
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SectionHeader(title: 'Trending This Week'),
-              const TrendingCarousel(),
-              const SizedBox(height: 24),
-              const SectionHeader(title: 'Popular'),
-              const PopularMoviesSection(),
-              const SizedBox(height: 24),
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (notification) => _onScroll(notification, ref),
+          child: const CustomScrollView(
+            physics: AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
+                child: SectionHeader(title: 'Trending This Week'),
+              ),
+              SliverToBoxAdapter(child: TrendingCarousel()),
+              SliverToBoxAdapter(child: SizedBox(height: 24)),
+              SliverToBoxAdapter(child: SectionHeader(title: 'Popular')),
+              PopularMoviesSection(),
+              SliverToBoxAdapter(child: SizedBox(height: 24)),
             ],
           ),
         ),

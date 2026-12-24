@@ -100,7 +100,7 @@ final trendingMoviesProvider = AutoDisposeFutureProvider<List<Movie>>.internal(
 // ignore: unused_element
 typedef TrendingMoviesRef = AutoDisposeFutureProviderRef<List<Movie>>;
 String _$popularMoviesNotifierHash() =>
-    r'c8639d399633d6ba0744b52f76b80e088dcedbe7';
+    r'53a80544def02daf2290d13c7928885c63110cd2';
 
 /// See also [PopularMoviesNotifier].
 @ProviderFor(PopularMoviesNotifier)
