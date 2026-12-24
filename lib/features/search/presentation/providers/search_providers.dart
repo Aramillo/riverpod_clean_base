@@ -37,11 +37,15 @@ Future<List<Movie>> searchResults(SearchResultsRef ref) async {
   final query = ref.watch(searchQueryProvider);
   if (query.trim().isEmpty) return [];
 
-  // Debounce 500ms
-  await Future<void>.delayed(const Duration(milliseconds: 500));
-  if (ref.state is! AsyncLoading) return ref.state.valueOrNull ?? [];
-
   final useCase = ref.watch(searchMoviesUseCaseProvider);
+
+  // Debounce: a new query disposes this run before the delay ends, so only the
+  // last query reaches the API.
+  var cancelled = false;
+  ref.onDispose(() => cancelled = true);
+  await Future<void>.delayed(const Duration(milliseconds: 500));
+  if (cancelled) return [];
+
   final result = await useCase(query);
   return result.fold(
     (failure) => throw failure,
