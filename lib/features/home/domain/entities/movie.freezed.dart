@@ -20,13 +20,9 @@ mixin _$Movie {
   int get id => throw _privateConstructorUsedError;
   String get title => throw _privateConstructorUsedError;
   String? get overview => throw _privateConstructorUsedError;
-  @JsonKey(name: 'poster_path')
   String? get posterPath => throw _privateConstructorUsedError;
-  @JsonKey(name: 'backdrop_path')
   String? get backdropPath => throw _privateConstructorUsedError;
-  @JsonKey(name: 'vote_average')
   double get voteAverage => throw _privateConstructorUsedError;
-  @JsonKey(name: 'release_date')
   String? get releaseDate => throw _privateConstructorUsedError;
 
   /// Create a copy of Movie
@@ -44,10 +40,10 @@ abstract class $MovieCopyWith<$Res> {
     int id,
     String title,
     String? overview,
-    @JsonKey(name: 'poster_path') String? posterPath,
-    @JsonKey(name: 'backdrop_path') String? backdropPath,
-    @JsonKey(name: 'vote_average') double voteAverage,
-    @JsonKey(name: 'release_date') String? releaseDate,
+    String? posterPath,
+    String? backdropPath,
+    double voteAverage,
+    String? releaseDate,
   });
 }
 
@@ -122,10 +118,10 @@ abstract class _$$MovieImplCopyWith<$Res> implements $MovieCopyWith<$Res> {
     int id,
     String title,
     String? overview,
-    @JsonKey(name: 'poster_path') String? posterPath,
-    @JsonKey(name: 'backdrop_path') String? backdropPath,
-    @JsonKey(name: 'vote_average') double voteAverage,
-    @JsonKey(name: 'release_date') String? releaseDate,
+    String? posterPath,
+    String? backdropPath,
+    double voteAverage,
+    String? releaseDate,
   });
 }
 
@@ -193,10 +189,10 @@ class _$MovieImpl implements _Movie {
     required this.id,
     required this.title,
     this.overview,
-    @JsonKey(name: 'poster_path') this.posterPath,
-    @JsonKey(name: 'backdrop_path') this.backdropPath,
-    @JsonKey(name: 'vote_average') this.voteAverage = 0.0,
-    @JsonKey(name: 'release_date') this.releaseDate,
+    this.posterPath,
+    this.backdropPath,
+    this.voteAverage = 0.0,
+    this.releaseDate,
   });
 
   @override
@@ -206,16 +202,13 @@ class _$MovieImpl implements _Movie {
   @override
   final String? overview;
   @override
-  @JsonKey(name: 'poster_path')
   final String? posterPath;
   @override
-  @JsonKey(name: 'backdrop_path')
   final String? backdropPath;
   @override
-  @JsonKey(name: 'vote_average')
+  @JsonKey()
   final double voteAverage;
   @override
-  @JsonKey(name: 'release_date')
   final String? releaseDate;
 
   @override
@@ -268,10 +261,10 @@ abstract class _Movie implements Movie {
     required final int id,
     required final String title,
     final String? overview,
-    @JsonKey(name: 'poster_path') final String? posterPath,
-    @JsonKey(name: 'backdrop_path') final String? backdropPath,
-    @JsonKey(name: 'vote_average') final double voteAverage,
-    @JsonKey(name: 'release_date') final String? releaseDate,
+    final String? posterPath,
+    final String? backdropPath,
+    final double voteAverage,
+    final String? releaseDate,
   }) = _$MovieImpl;
 
   @override
@@ -281,16 +274,12 @@ abstract class _Movie implements Movie {
   @override
   String? get overview;
   @override
-  @JsonKey(name: 'poster_path')
   String? get posterPath;
   @override
-  @JsonKey(name: 'backdrop_path')
   String? get backdropPath;
   @override
-  @JsonKey(name: 'vote_average')
   double get voteAverage;
   @override
-  @JsonKey(name: 'release_date')
   String? get releaseDate;
 
   /// Create a copy of Movie

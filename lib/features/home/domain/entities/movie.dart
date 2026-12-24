@@ -8,9 +8,9 @@ class Movie with _$Movie {
     required int id,
     required String title,
     String? overview,
-    @JsonKey(name: 'poster_path') String? posterPath,
-    @JsonKey(name: 'backdrop_path') String? backdropPath,
-    @JsonKey(name: 'vote_average') @Default(0.0) double voteAverage,
-    @JsonKey(name: 'release_date') String? releaseDate,
+    String? posterPath,
+    String? backdropPath,
+    @Default(0.0) double voteAverage,
+    String? releaseDate,
   }) = _Movie;
 }
